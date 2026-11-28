@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Client::build_information` now returns builder type `BuildInformationQueryBuilder`.
 - Renamed `InstantQueryBuilder::at` to `InstantQueryBuilder::time`.
 - `InstantQueryBuilder::timeout` and `RangeQueryBuilder::timeout` now take a `Duration` as an argument instead of `i64`.
+- `MetricMetadataQueryBuilder::limit` and `MetricMetadataQueryBuilder::limit_per_metric` now take an `i64` as an argument instead of `i32`.
 
 ### Removed
 - `LabelNamesQueryBuilder::selectors` to be replaced by `LabelNamesQueryBuilder::match_*` methods.

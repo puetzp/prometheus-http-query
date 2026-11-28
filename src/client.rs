@@ -478,8 +478,8 @@ impl TargetsQueryBuilder {
 pub struct MetricMetadataQueryBuilder {
     client: Client,
     metric: Option<String>,
-    limit: Option<i32>,
-    limit_per_metric: Option<i32>,
+    limit: Option<i64>,
+    limit_per_metric: Option<i64>,
 }
 
 /// Note that Prometheus combines all filters that have been set in the final request
@@ -496,14 +496,14 @@ impl MetricMetadataQueryBuilder {
 
     /// Limit the maximum number of metrics to return.
     /// Calling this repeatedly will replace the current limit.
-    pub fn limit(mut self, limit: i32) -> Self {
+    pub fn limit(mut self, limit: i64) -> Self {
         self.limit = Some(limit);
         self
     }
 
     /// Limit the maximum number of metadata to return per metric.
     /// Calling this repeatedly will replace the current limit.
-    pub fn limit_per_metric(mut self, limit_per_metric: i32) -> Self {
+    pub fn limit_per_metric(mut self, limit_per_metric: i64) -> Self {
         self.limit_per_metric = Some(limit_per_metric);
         self
     }
