@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RulesQueryBuilder::match_many` and `RulesQueryBuilder::match_once` to set `match[]` query parameters.
 - `direct::tsdb_statistics`.
 - `direct::wal_replay_statistics`.
+- `direct::is_server_healthy`.
+- `direct::is_server_ready`.
 
 ### Changed
 - `TargetMetadataQueryBuilder::match_target` now takes any type that implements `std::fmt::Display`, including but not limited to `Selector`.

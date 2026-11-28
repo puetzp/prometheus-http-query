@@ -365,3 +365,43 @@ pub fn tsdb_statistics(host: &str) -> Result<TsdbStatisticsQueryBuilder, Error> 
 pub fn wal_replay_statistics(host: &str) -> Result<WalReplayStatisticsQueryBuilder, Error> {
     Client::from_str(host).map(|c| c.wal_replay_statistics())
 }
+
+/// Check Prometheus server health.
+///
+/// This is just a convenience function for one-off requests, see [`Client::is_server_healthy`].
+///
+/// ```rust
+/// use prometheus_http_query::is_server_healthy;
+///
+/// #[tokio::main(flavor = "current_thread")]
+/// async fn main() -> Result<(), anyhow::Error> {
+///     let response = is_server_healthy("http://localhost:9090").await;
+///
+///     assert!(response.unwrap_or_default());
+///
+///     Ok(())
+/// }
+/// ```
+pub async fn is_server_healthy(host: &str) -> Result<bool, Error> {
+    Client::from_str(host)?.is_server_healthy().await
+}
+
+/// Check Prometheus server readiness.
+///
+/// This is just a convenience function for one-off requests, see [`Client::is_server_ready`].
+///
+/// ```rust
+/// use prometheus_http_query::is_server_ready;
+///
+/// #[tokio::main(flavor = "current_thread")]
+/// async fn main() -> Result<(), anyhow::Error> {
+///     let response = is_server_ready("http://localhost:9090").await;
+///
+///     assert!(response.unwrap_or_default());
+///
+///     Ok(())
+/// }
+/// ```
+pub async fn is_server_ready(host: &str) -> Result<bool, Error> {
+    Client::from_str(host)?.is_server_ready().await
+}
