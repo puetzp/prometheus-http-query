@@ -6,6 +6,89 @@ use std::{fmt, str::FromStr};
 use time::Duration as TimeDuration;
 use url::Url;
 
+fn time_duration_to_string(mut duration: TimeDuration) -> String {
+    let mut s = String::new();
+
+    if duration.is_negative() {
+        s.push('-');
+    }
+
+    {
+        let d = TimeDuration::weeks(duration.whole_weeks());
+
+        let years = (d / TimeDuration::weeks(12)).floor() as i64;
+
+        if years >= 1 {
+            let d = TimeDuration::weeks(12 * years);
+            s.push_str(&d.to_string());
+            s.push('y');
+            duration -= d;
+        }
+    }
+
+    {
+        let d = TimeDuration::weeks(duration.whole_weeks());
+
+        if !d.is_zero() {
+            s.push_str(&d.whole_weeks().to_string());
+            s.push('w');
+            duration -= d;
+        }
+    }
+
+    {
+        let d = TimeDuration::days(duration.whole_days());
+
+        if !d.is_zero() {
+            s.push_str(&d.whole_days().to_string());
+            s.push('d');
+            duration -= d;
+        }
+    }
+
+    {
+        let d = TimeDuration::hours(duration.whole_hours());
+
+        if !d.is_zero() {
+            s.push_str(&d.whole_hours().to_string());
+            s.push('h');
+            duration -= d;
+        }
+    }
+
+    {
+        let d = TimeDuration::minutes(duration.whole_minutes());
+
+        if !d.is_zero() {
+            s.push_str(&d.whole_minutes().to_string());
+            s.push('m');
+            duration -= d;
+        }
+    }
+
+    {
+        let d = TimeDuration::seconds(duration.whole_seconds());
+
+        if !d.is_zero() {
+            s.push_str(&d.whole_seconds().to_string());
+            s.push('s');
+            duration -= d;
+        }
+    }
+
+    {
+        let d = TimeDuration::milliseconds(duration.whole_milliseconds() as i64);
+
+        if !d.is_zero() {
+            s.push_str(&d.whole_milliseconds().to_string());
+            s.push_str("ms");
+            duration -= d;
+        }
+    }
+
+    s
+}
+
 /// A wrapper around [`time::Duration`] that is used to deserialize
 /// responses or verify time durations before sending them to Prometheus.
 ///
@@ -20,14 +103,26 @@ use url::Url;
 ///     let q = "prometheus_http_requests_total";
 ///     let d = Duration::from_str("1m")?;
 ///
+///     // Use parsed duration by converting to `f64`.
 ///     let response = client.query_range(q, 1648373100, 1648373300, d.into()).get().await?;
 ///
 ///     assert!(response.data().as_matrix().is_some());
 ///
+///     // Durations converted from numeric types can also be printed back to
+///     // a Prometheus duration string.
+///     let d = Duration::from(50.312);
+///     assert_eq!(&d.to_string(), "50s312ms");
+///
+///     // However durations that were parsed from a string retain their original
+///     // string representation, even when they could be expressed more succinctly.
+///     // For example this could also be "2m".
+///     let d = Duration::from_str("120s")?;
+///     assert_eq!(&d.to_string(), "120s");
+///
 ///     Ok(())
 /// }
 /// ```
-#[derive(Clone, Debug, Eq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Duration {
     pub(crate) inner: TimeDuration,
     raw: String,
@@ -106,12 +201,6 @@ impl TryFrom<String> for Duration {
     }
 }
 
-impl PartialEq for Duration {
-    fn eq(&self, other: &Self) -> bool {
-        self.inner == other.inner
-    }
-}
-
 /// Convert fractional seconds to `Duration`.
 ///
 /// ```rust
@@ -138,10 +227,10 @@ impl PartialEq for Duration {
 impl From<f64> for Duration {
     fn from(f: f64) -> Self {
         let inner = TimeDuration::saturating_seconds_f64(f);
-        Self {
-            raw: format!("{}ms", inner.whole_milliseconds()),
-            inner,
-        }
+
+        let raw = time_duration_to_string(inner);
+
+        Self { raw, inner }
     }
 }
 
@@ -160,7 +249,7 @@ impl Into<f64> for Duration {
 /// #[tokio::main(flavor = "current_thread")]
 /// async fn main() -> Result<(), anyhow::Error> {
 ///     {
-///         let a = Duration::from_str("120s")?;
+///         let a = Duration::from_str("2m")?;
 ///         let b = Duration::from(120);
 ///         assert_eq!(a, b);
 ///     }
@@ -178,10 +267,9 @@ impl From<i64> for Duration {
     fn from(s: i64) -> Self {
         let inner = TimeDuration::seconds(s);
 
-        Self {
-            raw: format!("{}s", inner.whole_seconds()),
-            inner,
-        }
+        let raw = time_duration_to_string(inner);
+
+        Self { raw, inner }
     }
 }
 
@@ -508,7 +596,7 @@ mod tests {
     }
 
     #[test]
-    fn test_duration() -> Result<(), anyhow::Error> {
+    fn test_duration_from_str() -> Result<(), anyhow::Error> {
         {
             let s = "1s";
             let expected = Duration {
@@ -619,24 +707,42 @@ mod tests {
             assert_eq!(Into::<i64>::into(expected), 54);
         }
 
+        Ok(())
+    }
+
+    #[test]
+    fn test_duration_from_f64() -> Result<(), anyhow::Error> {
         {
+            let f = 50.312;
             let expected = Duration {
-                inner: TimeDuration::saturating_seconds_f64(54.321),
-                raw: "54321ms".to_string(),
+                inner: TimeDuration::saturating_seconds_f64(50.312),
+                raw: "50s312ms".to_string(),
             };
-            assert_eq!(Duration::from(54.321), expected);
-            assert_eq!(Into::<f64>::into(expected.clone()), 54.321);
-            assert_eq!(Into::<i64>::into(expected), 54);
+            assert_eq!(Duration::from(f), expected);
+            assert_eq!(Into::<f64>::into(expected.clone()), 50.312);
+            assert_eq!(Into::<i64>::into(expected), 50);
         }
 
         {
+            let f = 1000.0;
             let expected = Duration {
-                inner: TimeDuration::seconds(54),
-                raw: "54s".to_string(),
+                inner: TimeDuration::saturating_seconds_f64(1000.0),
+                raw: "16m40s".to_string(),
             };
-            assert_eq!(Duration::from(54), expected);
-            assert_eq!(Into::<f64>::into(expected.clone()), 54.0);
-            assert_eq!(Into::<i64>::into(expected), 54);
+            assert_eq!(Duration::from(f), expected);
+            assert_eq!(Into::<f64>::into(expected.clone()), 1000.0);
+            assert_eq!(Into::<i64>::into(expected), 1000);
+        }
+
+        {
+            let f = 2650034.1;
+            let expected = Duration {
+                inner: TimeDuration::saturating_seconds_f64(2650034.1),
+                raw: "4w2d16h7m14s100ms".to_string(),
+            };
+            assert_eq!(Duration::from(f), expected);
+            assert_eq!(Into::<f64>::into(expected.clone()), 2650034.1);
+            assert_eq!(Into::<i64>::into(expected), 2650034);
         }
 
         Ok(())
