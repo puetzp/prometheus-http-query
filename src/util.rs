@@ -86,7 +86,14 @@ fn time_duration_to_string(mut duration: TimeDuration) -> String {
         }
     }
 
-    s
+    // Sub-millisecond durations cannot be expressed. Thus when the
+    // string is still empty we return a hardcoded value to account
+    // for the missing precision.
+    if s.is_empty() {
+        String::from("0ms")
+    } else {
+        s
+    }
 }
 
 /// A wrapper around [`time::Duration`] that is used to deserialize
@@ -743,6 +750,17 @@ mod tests {
             assert_eq!(Duration::from(f), expected);
             assert_eq!(Into::<f64>::into(expected.clone()), 2650034.1);
             assert_eq!(Into::<i64>::into(expected), 2650034);
+        }
+
+        {
+            let f = 0.000001;
+            let expected = Duration {
+                inner: TimeDuration::saturating_seconds_f64(0.000001),
+                raw: "0ms".to_string(),
+            };
+            assert_eq!(Duration::from(f), expected);
+            assert_eq!(Into::<f64>::into(expected.clone()), 0.000001);
+            assert_eq!(Into::<i64>::into(expected), 0);
         }
 
         Ok(())

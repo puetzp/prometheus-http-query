@@ -70,6 +70,20 @@ mod de {
 
         Ok(duration.inner)
     }
+
+    // This function deserializes both a list of alerts as well as `null` to a list.
+    pub(super) fn deserialize_alerts_as_array<'de, D>(
+        deserializer: D,
+    ) -> Result<Vec<super::Alert>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        match Option::<Vec<super::Alert>>::deserialize(deserializer) {
+            Ok(Some(alerts)) => Ok(alerts),
+            Ok(None) => Ok(vec![]),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -514,6 +528,7 @@ impl Rule {
 /// An alerting rule.
 #[derive(Clone, Debug, Deserialize)]
 pub struct AlertingRule {
+    #[serde(deserialize_with = "de::deserialize_alerts_as_array")]
     pub(crate) alerts: Vec<Alert>,
     pub(crate) annotations: HashMap<String, String>,
     pub(crate) duration: f64,
