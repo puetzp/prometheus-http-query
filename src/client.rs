@@ -948,9 +948,19 @@ impl RuntimeInformationQueryBuilder {
 #[derive(Clone, Debug)]
 pub struct TsdbStatisticsQueryBuilder {
     client: Client,
+    limit: Option<i64>,
 }
 
 impl TsdbStatisticsQueryBuilder {
+    /// Limit the number of returned items to a given number for each
+    /// set of statistics. Defaults to 10 on the server side. The
+    /// maximum allowed limit is 10000.
+    /// Calling this repeatedly will replace the current limit.
+    pub fn limit(mut self, limit: i64) -> Self {
+        self.limit = Some(limit);
+        self
+    }
+
     /// Execute the query (using HTTP GET) and retrieve various cardinality
     /// statistics the Prometheus TSDB.
     pub async fn get(self) -> Result<TsdbStatistics, Error> {
@@ -961,8 +971,14 @@ impl TsdbStatisticsQueryBuilder {
     /// Execute the query (using HTTP GET) and retrieve the raw response
     /// from the [`reqwest`] crate.
     pub async fn get_raw(self) -> Result<reqwest::Response, Error> {
+        let mut params = vec![];
+
+        if let Some(limit) = self.limit {
+            params.push(("limit", limit.to_string()))
+        }
+
         self.client
-            .send("api/v1/status/tsdb", &(), HttpMethod::GET, None)
+            .send("api/v1/status/tsdb", &params, HttpMethod::GET, None)
             .await
     }
 }
@@ -1656,6 +1672,7 @@ impl Client {
     pub fn tsdb_statistics(&self) -> TsdbStatisticsQueryBuilder {
         TsdbStatisticsQueryBuilder {
             client: self.clone(),
+            limit: None,
         }
     }
 
